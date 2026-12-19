@@ -1,0 +1,30 @@
+{
+  "latency_order": [
+    "dianji",
+    "dianjizhuansu",
+    "dianjizhaunsu",
+    "dianjizhuasu",
+    "dianjizhuansubuyizhi",
+    "djzsbyz",
+    "djzs",
+    "djzhuansu",
+    "feikong",
+    "feikongrizhi"
+  ],
+  "practice": [
+    {
+      "pinyin": "djzsbyz",
+      "choices": [
+        "电机转速",
+        "不一致"
+      ]
+    },
+    {
+      "pinyin": "feikongrizhi",
+      "choices": [
+        "飞控",
+        "日志"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+name: Source checks
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test candidate search, ranking and learning
+        run: make test-portable
+      - name: Verify reproducible source archive
+        run: |
+          make release
+          (cd dist && sha256sum -c ai-ime-*.tar.gz.sha256)
+          cp dist/ai-ime-*.tar.gz "$RUNNER_TEMP/initial.tar.gz"
+          make release
+          cmp "$RUNNER_TEMP/initial.tar.gz" dist/ai-ime-*.tar.gz
+          tar -tzf "$RUNNER_TEMP/initial.tar.gz" | cut -d/ -f2- | LC_ALL=C sort > "$RUNNER_TEMP/archive"
+          git ls-files -- ':!.github' | LC_ALL=C sort > "$RUNNER_TEMP/tracked"
+          diff -u "$RUNNER_TEMP/tracked" "$RUNNER_TEMP/archive"

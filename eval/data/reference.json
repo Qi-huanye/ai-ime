@@ -1,0 +1,173 @@
+{
+  "description": "历史空库与两句练习后结果。仅作回归对照，不作为实时输入。",
+  "cases": {
+    "A1": {
+      "initial": {
+        "first": "非空",
+        "rank_in_first_32": 2
+      },
+      "after_practice": {
+        "first": "飞控",
+        "rank_in_first_32": 1
+      }
+    },
+    "A2": {
+      "initial": {
+        "first": "非空",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "飞控",
+        "rank_in_first_32": 2
+      }
+    },
+    "A3": {
+      "initial": {
+        "first": "点击",
+        "rank_in_first_32": 2
+      },
+      "after_practice": {
+        "first": "点击",
+        "rank_in_first_32": 2
+      }
+    },
+    "A4": {
+      "initial": {
+        "first": "点击",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "点击",
+        "rank_in_first_32": 1
+      }
+    },
+    "B1": {
+      "initial": {
+        "first": "非空日志",
+        "rank_in_first_32": null
+      },
+      "after_practice": {
+        "first": "飞控日志",
+        "rank_in_first_32": 1
+      }
+    },
+    "B2": {
+      "initial": {
+        "first": "非空日志",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "飞控日志",
+        "rank_in_first_32": null
+      }
+    },
+    "B3": {
+      "initial": {
+        "first": "电机转速不一致",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "电机转速不一致",
+        "rank_in_first_32": 1
+      }
+    },
+    "C1": {
+      "initial": {
+        "first": "电极柱阿粟",
+        "rank_in_first_32": null
+      },
+      "after_practice": {
+        "first": "电极柱阿粟",
+        "rank_in_first_32": null
+      }
+    },
+    "C2": {
+      "initial": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      }
+    },
+    "C3": {
+      "initial": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      }
+    },
+    "D1": {
+      "initial": {
+        "first": "登记证书不要在",
+        "rank_in_first_32": null
+      },
+      "after_practice": {
+        "first": "电机转速不一致",
+        "rank_in_first_32": 1
+      }
+    },
+    "D2": {
+      "initial": {
+        "first": "登记证书",
+        "rank_in_first_32": 19
+      },
+      "after_practice": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      }
+    },
+    "D3": {
+      "initial": {
+        "first": "登记证书",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "电机转速",
+        "rank_in_first_32": 3
+      }
+    },
+    "D4": {
+      "initial": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      },
+      "after_practice": {
+        "first": "电机转速",
+        "rank_in_first_32": 1
+      }
+    }
+  },
+  "practice": [
+    {
+      "pinyin": "djzsbyz",
+      "select_in_order": [
+        {
+          "rank": 18,
+          "text": "电机转速"
+        },
+        {
+          "rank": 2,
+          "text": "不一致"
+        }
+      ]
+    },
+    {
+      "pinyin": "feikongrizhi",
+      "select_in_order": [
+        {
+          "rank": 3,
+          "text": "飞控"
+        },
+        {
+          "rank": 1,
+          "text": "日志"
+        }
+      ]
+    }
+  ]
+}

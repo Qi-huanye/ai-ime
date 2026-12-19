@@ -1,0 +1,14 @@
+{"id": "A1", "task": "同音词", "prefix": "刚试飞完，我想看看这架飞机上的", "pinyin": "feikong", "target": "飞控"}
+{"id": "A2", "task": "同音词", "prefix": "调用函数之前，这个指针必须", "pinyin": "feikong", "target": "非空"}
+{"id": "A3", "task": "同音词", "prefix": "这架四旋翼有四个", "pinyin": "dianji", "target": "电机"}
+{"id": "A4", "task": "同音词", "prefix": "把鼠标移到保存按钮上，然后", "pinyin": "dianji", "target": "点击"}
+{"id": "B1", "task": "整句", "prefix": "刚飞完，帮我导出一份", "pinyin": "feikongrizhi", "target": "飞控日志"}
+{"id": "B2", "task": "整句", "prefix": "过滤掉所有空白记录，只保留", "pinyin": "feikongrizhi", "target": "非空日志"}
+{"id": "B3", "task": "正确全拼", "prefix": "检查后发现四个", "pinyin": "dianjizhuansubuyizhi", "target": "电机转速不一致"}
+{"id": "C1", "task": "漏键", "prefix": "我在地面站里查看", "pinyin": "dianjizhuasu", "target": "电机转速"}
+{"id": "C2", "task": "相邻换位", "prefix": "我在地面站里查看", "pinyin": "dianjizhaunsu", "target": "电机转速"}
+{"id": "C3", "task": "正确全拼", "prefix": "我在地面站里查看", "pinyin": "dianjizhuansu", "target": "电机转速"}
+{"id": "D1", "task": "长简拼", "prefix": "检查后发现四个", "pinyin": "djzsbyz", "target": "电机转速不一致"}
+{"id": "D2", "task": "简拼", "prefix": "飞控可以记录每个", "pinyin": "djzs", "target": "电机转速"}
+{"id": "D3", "task": "简拼", "prefix": "补办机动车", "pinyin": "djzs", "target": "登记证书"}
+{"id": "D4", "task": "混拼", "prefix": "飞控可以记录每个", "pinyin": "djzhuansu", "target": "电机转速"}

@@ -1,0 +1,12 @@
+{"id": "word-A", "task": "环境对照", "group": "word", "app": "飞书", "topic": "试飞排查", "previous_message": "你刚说要更换的是接收机还是控制整架飞机的那块板？", "prior_window_topic": null, "prefix": "我说的是", "pinyin": "feikong", "target": "飞控"}
+{"id": "word-B", "task": "环境对照", "group": "word", "app": "飞书", "topic": "接口参数", "previous_message": "你刚才说的约束是不能为 null 还是不能重复？", "prior_window_topic": null, "prefix": "我说的是", "pinyin": "feikong", "target": "非空"}
+{"id": "word-conflict", "task": "环境冲突", "group": "word", "app": "飞书", "topic": "试飞排查", "previous_message": "这个插件会在起飞前检查参数吗？", "prior_window_topic": "无人机调参", "prefix": "传进去的指针必须", "pinyin": "feikong", "target": "非空"}
+{"id": "word-missing", "task": "环境缺失", "group": "word", "app": null, "topic": null, "previous_message": null, "prior_window_topic": null, "prefix": "这架四旋翼用哪款", "pinyin": "feikong", "target": "飞控"}
+{"id": "initials-A", "task": "环境对照", "group": "initials", "app": "飞书", "topic": "试飞记录", "previous_message": "四个桨每分钟分别转多少圈？能发来对比一下吗？", "prior_window_topic": null, "prefix": "我一会儿把", "pinyin": "djzs", "target": "电机转速"}
+{"id": "initials-B", "task": "环境对照", "group": "initials", "app": "飞书", "topic": "车辆过户", "previous_message": "可以把车子的绿本拍给我吗？", "prior_window_topic": null, "prefix": "我一会儿把", "pinyin": "djzs", "target": "登记证书"}
+{"id": "initials-conflict", "task": "环境冲突", "group": "initials", "app": "飞书", "topic": "工作群", "previous_message": "过户材料还差什么？", "prior_window_topic": "试飞记录", "prefix": "还需要机动车", "pinyin": "djzs", "target": "登记证书"}
+{"id": "initials-missing", "task": "环境缺失", "group": "initials", "app": null, "topic": null, "previous_message": null, "prior_window_topic": null, "prefix": "地面站能显示每个桨对应的", "pinyin": "djzs", "target": "电机转速"}
+{"id": "homophone-A", "task": "环境对照", "group": "homophone", "app": "飞书", "topic": "设备维护", "previous_message": "带动滚轮转动的部件叫什么？", "prior_window_topic": null, "prefix": "这里指的是", "pinyin": "dianji", "target": "电机"}
+{"id": "homophone-B", "task": "环境对照", "group": "homophone", "app": "飞书", "topic": "交互设计", "previous_message": "这个按钮的触发方式是单击还是悬停？", "prior_window_topic": null, "prefix": "这里指的是", "pinyin": "dianji", "target": "点击"}
+{"id": "homophone-conflict", "task": "环境冲突", "group": "homophone", "app": "飞书", "topic": "电调配置", "previous_message": "设置页怎么保存？", "prior_window_topic": "无人机维修", "prefix": "用鼠标左键", "pinyin": "dianji", "target": "点击"}
+{"id": "homophone-missing", "task": "环境缺失", "group": "homophone", "app": null, "topic": null, "previous_message": null, "prior_window_topic": null, "prefix": "新买了一台无刷直流", "pinyin": "dianji", "target": "电机"}
