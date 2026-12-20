@@ -31,9 +31,9 @@ class Block(nn.Module):
 
 
 class CharLM(nn.Module):
-    def __init__(self):
+    def __init__(self, path=DEFAULT):
         super().__init__()
-        cfg, self.vocab, weights = load_fp32()
+        cfg, self.vocab, weights = load_fp32(path)
         width = cfg["n_embd"]
         self.tok = nn.Embedding(cfg["vocab"], width)
         self.pos = nn.Embedding(cfg["context"], width)
@@ -87,11 +87,11 @@ def step(model, batch):
     return ranking + 0.1 * nll, ranking.detach(), scores
 
 
-def export(model, path, dataset_hash, updates, source="Rime Ice dictionary phrases"):
+def export(model, path, dataset_hash, updates, source="Rime Ice dictionary phrases", *, template=DEFAULT):
     path = Path(path)
-    if path.resolve() == DEFAULT.resolve():
+    if path.resolve() in (DEFAULT.resolve(), template.resolve()):
         raise ValueError("refusing to overwrite base model")
-    with DEFAULT.open("rb") as f:
+    with template.open("rb") as f:
         header = json.loads(f.read(int.from_bytes(f.read(8), "little")))
     meta = header["__metadata__"].copy()
     meta["base_validation_loss"] = meta.pop("validation_loss")

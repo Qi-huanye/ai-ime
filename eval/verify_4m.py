@@ -7,9 +7,10 @@ from .models import DEFAULT, check
 from .rank import Ranker
 
 
-def load_fp32():
-    check(DEFAULT, "4M")
-    data = DEFAULT.read_bytes()
+def load_fp32(path=DEFAULT):
+    if path == DEFAULT:
+        check(DEFAULT, "4M")
+    data = path.read_bytes()
     n = int.from_bytes(data[:8], "little")
     header = json.loads(data[8:n+8])
     metadata = header.pop("__metadata__")

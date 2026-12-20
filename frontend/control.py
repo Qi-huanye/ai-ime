@@ -14,6 +14,10 @@ import time
 bundle = Path.home()/".local/share/ai-ime"
 sys.path.insert(0, str(bundle))
 from personalization.store import Personal, domain, DOMAINS
+from personalization import adaptive
+from service.features import ranking_model
+
+folder = bundle/"personal"
 
 flags = {"enabled": ("paused", False), "learning": ("learning-off", False),
          "correction": ("correction-off", False),
@@ -28,6 +32,8 @@ def toggle(name, new=None):
             path.touch(mode=0o600)
         else:
             path.unlink(missing_ok=True)
+        if name in ("learning", "enabled") and (folder/"active.json").exists():
+            reload_model()
     return path.exists() == positive
 
 
@@ -84,6 +90,13 @@ def settings():
         switch.connect("notify::active", lambda s, prop, name=key: toggle(name, s.get_active()))
         line.add(switch)
         box.add(line)
+    if (folder/"trainer.json").is_file():
+        line = Gtk.Box()
+        line.pack_start(label("接电且空闲时微调，验证提升后自动切换"), True, True, 0)
+        switch = Gtk.Switch(active=(folder/"tuning").is_file())
+        switch.connect("notify::active", lambda s, prop: tuning("on" if s.get_active() else "off"))
+        line.add(switch)
+        box.add(line)
     box.add(Gtk.Separator())
     box.add(label("适用于所有通过 Fcitx5 使用 Rime 的普通输入框。"))
     box.add(label("支持整句、简拼和混拼。切换输入框即清空临时语境。"))
@@ -120,22 +133,33 @@ def session_counts(processes):
 
 def running_rankers():
     """Match only this account's installed page scorer, never a replay or test."""
+    try:
+        owner = sp.check_output(["busctl","--user","call","org.freedesktop.DBus","/org/freedesktop/DBus",
+                                 "org.freedesktop.DBus","GetConnectionUnixProcessID","s","org.fcitx.Fcitx5"],
+                                text=True, timeout=2, stderr=sp.DEVNULL).split()[1]
+    except (OSError, sp.SubprocessError, IndexError):
+        return
     processes = sp.run(["pgrep", "-u", str(os.getuid()), "-f", "^"+re.escape(str(bundle/"ime-ranker"))+" "],
                        capture_output=True, text=True).stdout.split()
     paths = {str(bundle/"reranker-4M.safetensors"): "base",
              str(bundle/"personal"/"reranker-4M-mixed.safetensors"): "mixed"}
+    paths.update({str(folder/name): name for name in adaptive.SLOTS})
     for p in processes:
         try:
             proc = Path("/proc", p)
+            parent = re.search(r"^PPid:\s*(\d+)", (proc/"status").read_text(), re.M)[1]
+            if re.search(r"^PPid:\s*(\d+)", Path("/proc", parent, "status").read_text(), re.M)[1] != owner:
+                continue
+            if os.fsencode(bundle/"service/worker.py") not in Path("/proc", parent, "cmdline").read_bytes().split(b"\0"):
+                continue
             argv = (proc/"cmdline").read_bytes().decode().split("\0")
             if len(argv) == 4 and argv[0] == str(bundle/"ime-ranker") and argv[2] == "--page" and argv[1] in paths:
-                yield int(p), paths[argv[1]]
+                yield int(p), paths[argv[1]], int(parent)
         except (OSError, UnicodeError):
             continue
 
 
 def change_model(name):
-    import signal
     from service.features import mixed_model
     if name == "mixed" and not mixed_model(bundle):
         sys.exit("混合模型未安装或校验失败，保留当前选择。")
@@ -146,18 +170,27 @@ def change_model(name):
         flag.touch(mode=0o600)
     else:
         flag.unlink(missing_ok=True)
-    # Closing the scorer's socket lets the worker exit cleanly. Fcitx
-    # reconnects in place, retaining its session and untouched Rime state.
-    switched = False
-    for pid, current in running_rankers():
+    (folder/"tuning").unlink(missing_ok=True)
+    reload_model()
+    main(["status"])
+
+
+def reload_model():
+    import signal
+    name = ranking_model(bundle).name
+    name = {"reranker-4M.safetensors":"base", "reranker-4M-mixed.safetensors":"mixed"}.get(name, name)
+    # Signal only the verified installed worker. A planned model change
+    # must not consume Fcitx's bounded crash-recovery retries.
+    switched = set()
+    for pid, current, worker in running_rankers():
         if current == name:
             continue
         try:
-            fd = os.pidfd_open(pid)
+            fd = os.pidfd_open(worker)
             try:
-                if (pid, current) in running_rankers():
-                    signal.pidfd_send_signal(fd, signal.SIGTERM)
-                    switched = True
+                if (pid, current, worker) in running_rankers():
+                    signal.pidfd_send_signal(fd, signal.SIGUSR1)
+                    switched.add(worker)
             finally:
                 os.close(fd)
         except ProcessLookupError:
@@ -166,10 +199,45 @@ def change_model(name):
         end = time.monotonic()+5
         while time.monotonic() < end:
             time.sleep(.1)
-            if any(model == name for _, model in running_rankers()):
+            running = list(running_rankers())
+            if (switched <= {worker for _, model, worker in running if model == name}
+                    and all(model == name for _, model, worker in running if worker in switched)):
                 break
         else:
             sys.exit("模型选择已保存，本次会话未确认重载。")
+
+
+def progress():
+    count, train, test = adaptive.samples(bundle)
+    configured = (folder/"tuning").is_file()
+    state = "开" if adaptive.enabled(bundle) else "暂停" if configured else "关"
+    print(f"句式偏好 {count} 组   空闲微调 {state}   合格样本 {len(train)+len(test)}"
+          f"（训练 {len(train)}/{adaptive.MIN_TRAIN}，验证 {len(test)}/{adaptive.MIN_TEST}）")
+    if configured and not Path(adaptive.read(folder/"trainer.json").get("python","")).is_file():
+        print("找不到训练环境，请重新执行 make train-env adaptive-enable")
+    if configured and not adaptive.ready(train, test):
+        print("等待更多明确纠正或重复选词，训练和验证分别需要至少 24、8 种拼音")
+    last = adaptive.read(folder/"result.json")
+    if last:
+        print("上轮个人验证", last.get("personal"), "通用回归", last.get("general"),
+              "通过" if last.get("accepted") else "未通过")
+
+
+def tuning(action):
+    if action == "reload":
+        reload_model()
+        return
+    with adaptive.lock(folder):
+        if action == "on":
+            trainer = adaptive.read(folder/"trainer.json").get("python","")
+            if not Path(trainer).is_file() or not (bundle/"idle-watch").exists():
+                raise ValueError("请先在项目目录执行 make train-env adaptive-enable")
+            (folder/"tuning").touch(mode=0o600)
+        elif action == "off":
+            (folder/"tuning").unlink(missing_ok=True)
+        elif action == "rollback":
+            adaptive.rollback(folder)
+        reload_model()
     main(["status"])
 
 
@@ -178,15 +246,19 @@ def main(args):
     match args:
         case [] | ["status"]:
             rankers = list(running_rankers())
-            processes = [pid for pid, _ in rankers]
+            processes = [pid for pid, _, _ in rankers]
             print("AI IME", "已暂停" if not toggle("enabled") else "运行中" if processes else "未加载")
             print("自动纠错", "开" if toggle("correction") else "关", "  个人学习", "开" if toggle("learning") else "关", "  续写", "开" if toggle("completion") else "关")
             print("适用范围  所有应用的普通输入框（Fcitx5 + Rime）")
             if rankers:
-                print("当前模型", "混合 4M" if rankers[0][1] == "mixed" else "原版 4M")
+                print("当前模型", {"mixed":"混合 4M", "base":"原版 4M"}.get(rankers[0][1], "个人 4M"))
             session_counts(processes)
+            progress()
+        case ["tuning", "on" | "off" | "rollback" | "reload" as action]:
+            tuning(action)
         case ["model", "base" | "mixed" as name]:
-            change_model(name)
+            with adaptive.lock(folder):
+                change_model(name)
         case ["on" | "off" as state]:
             toggle("enabled", state == "on")
         case ["completion" | "learning" | "correction" as key, "on" | "off" as state]:
@@ -213,9 +285,17 @@ def main(args):
                     print(typed, "→", word, "  个人词库")
         case ["stats" | "backup" | "restore" | "rollback" | "reset"] | ["forget", _]:
             personal = Personal(bundle/"personal")
-            print("已学习的词与场景组合数", personal.manage(*args), "  纠错组合数", personal.repair_count(),
+            with adaptive.lock(folder):
+                count = personal.manage(*args)
+                if args[0] in ("forget", "reset", "restore", "rollback"):
+                    had_model = (folder/"active.json").exists()
+                    adaptive.invalidate(folder)
+                    if had_model:
+                        reload_model()
+            print("已学习的词与场景组合数", count, "  纠错组合数", personal.repair_count(),
                   "  个人词库条数", personal.term_count())
             if args == ["stats"]:
+                progress()
                 totals = personal.repair_totals()
                 names = {"missing":"漏键", "extra":"多键", "neighbor":"邻键", "transpose":"换位"}
                 print("  ".join(f"{name} {totals.get(kind, 0)}" for kind,name in names.items()))
@@ -232,7 +312,7 @@ def main(args):
             os.environ.update(GTK_IM_MODULE="fcitx", GDK_BACKEND="x11")
             os.execl("/usr/bin/mousepad", "mousepad", "--disable-server", "--line=1", "--column=5", f.name)
         case _:
-            sys.exit("ai-ime status|model base/mixed|settings|demo|on|off|learning on/off|correction on/off|completion on/off|"
+            sys.exit("ai-ime status|model base/mixed|tuning on/off/rollback|settings|demo|on|off|learning on/off|correction on/off|completion on/off|"
                      "topic APP 主题|topic clear|ocr APP|stats [拼音]|backup|restore|rollback|forget 词|reset")
 
 

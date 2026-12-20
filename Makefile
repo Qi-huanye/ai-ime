@@ -11,7 +11,7 @@ test-portable:
 	mkdir -p build
 	$(CXX) -std=c++17 -Wall -Wextra -Wpedantic -Icore core/search.cpp tests/search_test.cpp -o build/search-portable
 	build/search-portable tests/dict
-	PYTHONPATH=tests python3 -m unittest test_composition test_context test_correction test_page test_personal test_sequences test_eval.Scoring
+	PYTHONPATH=tests python3 -m unittest test_adaptive test_composition test_context test_correction test_page test_personal test_sequences test_eval.Scoring
 
 eval: build
 	python3 -m eval.run
@@ -92,6 +92,7 @@ desktop-test: desktop-build
 	python3 -m frontend.test_composition
 	python3 -m frontend.test_sequences
 	python3 -m frontend.test_install
+	python3 -m frontend.test_adaptive
 
 .PHONY: desktop-compat
 desktop-compat: desktop-test
@@ -131,3 +132,16 @@ desktop-stress: desktop-build
 desktop-typos: desktop-build train-data
 	python3 -m frontend.evaluate_typos
 	python3 -m frontend.evaluate_typos --plain
+
+.PHONY: adaptive-enable
+IDLE_XML = $(shell pkg-config --variable=pkgdatadir wayland-protocols)/staging/ext-idle-notify/ext-idle-notify-v1.xml
+build/idle-watch: train/idle.c
+	mkdir -p build
+	wayland-scanner client-header $(IDLE_XML) build/idle-client.h
+	wayland-scanner private-code $(IDLE_XML) build/idle-protocol.c
+	$(CC) -Wall -O2 -Ibuild train/idle.c build/idle-protocol.c $$(pkg-config --cflags --libs wayland-client) -o $@
+
+adaptive-enable: build/idle-watch
+	build/idle-watch --probe
+	.venv/bin/python -I -c 'import torch, numpy, safetensors'
+	python3 -m train.setup

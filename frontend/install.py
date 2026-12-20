@@ -90,6 +90,9 @@ def install(action="install", refresh=True):
         raise RuntimeError("unmanaged backup directory")
     if action == "rollback" and not (previous/"libaiime.so").is_file():
         raise RuntimeError("no installed version to restore")
+    if action == "uninstall" or (action == "rollback" and not (previous/"train/schedule.py").exists()):
+        from train.setup import remove
+        remove()
     base.mkdir(parents=True, exist_ok=True, mode=0o700)
     with TemporaryDirectory(dir=base) as td:
         temp = Path(td)
@@ -135,7 +138,7 @@ def install(action="install", refresh=True):
         if action == "uninstall":
             (base/"topic.json").unlink(missing_ok=True)
             marker.unlink(missing_ok=True)
-            for d in ("service", "eval", "personalization"):
+            for d in ("service", "eval", "personalization", "train/dialogue", "train"):
                 folder = base/d
                 if (folder/"__pycache__").is_dir():
                     shutil.rmtree(folder/"__pycache__")

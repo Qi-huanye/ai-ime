@@ -8,7 +8,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 PREFIX = "ai-ime-0.8.0"
 FILES = [".gitignore", "CMakeLists.txt", "Makefile", "README.md", "PLAN.md", "CONTRIBUTING.md",
-         "LICENSE", "THIRD_PARTY.md", "ranker/Cargo.toml", "ranker/Cargo.lock", "train/requirements.txt",
+         "LICENSE", "THIRD_PARTY.md", "ranker/Cargo.toml", "ranker/Cargo.lock", "train/requirements.txt", "train/idle.c",
          "train/dialogue/scenes.txt", "train/dialogue/chat_check.txt",
          "context/aiimecontext.conf", "frontend/aiime.conf", "tools/release.py"]
 PATTERNS = ["core/*.cpp", "core/*.hpp", "ranker/src/*.rs", "docs/*.md", "tests/*.cpp",

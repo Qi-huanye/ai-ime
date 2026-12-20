@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import select
 import socket
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -63,8 +64,9 @@ def feedback(store, spelling, parts, context):
                 return store.learn_repair(typed, code, target, replaced=replaced, scene=scene)
             if original != typed:
                 return store.learn_repair(typed, original, old, accepted=False, scene=scene)
-            return store.learn(typed, target, old, scene, reselected=True,
-                               reading=spelling.reading(target, typed))
+            reading = spelling.reading(target, typed)
+            return store.learn(typed, target, old, scene, reselected=True, reading=reading,
+                               prefix=prefix, same_reading=reading == spelling.reading(old, typed))
         # An unrelated rewrite can still be an independent, explicit pick.
         if not fallback:
             return False
@@ -89,12 +91,13 @@ def feedback(store, spelling, parts, context):
                     return store.learn(key, word, "", scene, reading=reading, phrase_only=True,
                                        joined=joined, only_joined=True)
                 return False
-        compare = (action in ("pick", "compose") and rival != word and
-                   len(rival) == len(word) and bool(spelling.reading(rival, key)))
+        other = spelling.reading(rival, key) if (action in ("pick", "compose") and
+                                                 rival != word and len(rival) == len(word)) else None
+        compare = bool(other)
         if len(word) == 1 and not compare:
             return False
         return store.learn(key, word, rival, scene, reading=reading, phrase_only=not compare,
-                           dismiss=action == "dismiss", joined=joined)
+                           dismiss=action == "dismiss", joined=joined, prefix=prefix, same_reading=reading == other)
     if parts[0] == "&" and spelling:
         _, source, typed, code, word, *extra = parts
         scene = context(*extra[:2])[1] if len(extra) >= 2 else "通用"
@@ -106,6 +109,32 @@ def feedback(store, spelling, parts, context):
             if source == "edit" and len(extra) > 2 and extra[2] == "=":
                 return feedback(store, spelling, extra[2:], context)
     return False
+
+
+def launch(model):
+    scorer, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    with child:
+        proc = subprocess.Popen([ROOT/"ime-ranker", model, "--page"],
+                                stdin=child, stderr=subprocess.DEVNULL)
+    return scorer, proc
+
+
+def switch_model():
+    # Warm the replacement before retiring the current scorer. This internal
+    # probe carries no typing data and never reaches the Fcitx candidate panel.
+    new, process = launch(ranking_model(ROOT))
+    try:
+        new.settimeout(2)
+        new.send("0\t\t一\t二".encode())
+        if not new.recv(2048).startswith(b"0\t"):
+            raise ValueError("scorer unavailable")
+        new.settimeout(None)
+        return new, process
+    except (OSError, ValueError):
+        new.close()
+        process.terminate()
+        process.wait()
+        raise
 
 
 def main():
@@ -140,10 +169,11 @@ def main():
     if sha256(model.read_bytes()).hexdigest() != "86ac529510cb3b4968a5e6ade83ec8080f5b34a0a681e75c362accbbd387d1c1":
         return
     model = ranking_model(ROOT)
-    scorer, child = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-    proc = subprocess.Popen([ROOT/"ime-ranker", model, "--page"],
-                            stdin=child, stderr=subprocess.DEVNULL)
-    child.close()
+    wake, notify = socket.socketpair()
+    notify.setblocking(False)
+    signal.signal(signal.SIGUSR1, lambda *_: None)
+    signal.set_wakeup_fd(notify.fileno())
+    scorer, proc = launch(model)
     db = sqlite3.connect((ROOT/"completion.db").as_uri()+"?mode=ro", uri=True)
     db.execute("PRAGMA mmap_size=67108864")
     try:
@@ -163,7 +193,19 @@ def main():
                 timeout = .05 if active or running else None
                 if prefixes.last is not None:
                     timeout = min(timeout or 4., max(0., prefixes.until-monotonic()))
-                read, _, _ = select.select([host, scorer], [], [], timeout)
+                read, _, _ = select.select([host, scorer, wake], [], [], timeout)
+                if wake in read:
+                    wake.recv(1024)
+                    try:
+                        replacement, process = switch_model()
+                    except (OSError, ValueError):
+                        continue
+                    scorer.close()
+                    proc.terminate()
+                    proc.wait()
+                    scorer, proc = replacement, process
+                    active = queued = running = None
+                    continue
                 if prefixes.last is not None and monotonic() >= prefixes.until:
                     prefixes.clear()
                 for conn in read:
@@ -233,7 +275,7 @@ def main():
                             if mode in ("P", "N") and enabled("learning"):
                                 try:
                                     active.bias, exact, patterns, learned = store.hints(
-                                        key, scene, can_fix, include_terms=True, contextual=bool(prefix))
+                                        key, scene, can_fix, include_terms=True, contextual=bool(prefix), prefix=prefix)
                                     for word, weight in learned.items():
                                         if (len(word) >= 3 and weight > 0 and word in words and
                                                 active.bias.get(word, 0.) >= 0):
@@ -277,6 +319,9 @@ def main():
                         packet = raw = parts = key = prefix = app = words = None
                         word = exact = patterns = learned = tail = deep = mode = None
         finally:
+            signal.set_wakeup_fd(-1)
+            wake.close()
+            notify.close()
             db.close()
             scorer.close()
             if proc.poll() is None:

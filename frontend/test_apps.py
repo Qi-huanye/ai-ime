@@ -57,7 +57,8 @@ def lab(missing=False, metrics=False, wayland=False, client_ui=False):
         shared = Path("/usr/share/rime-data")
         stage(default_build(shared), shared, rime/"build")
         (rime/"user.yaml").write_text(f"var:\n  previously_selected_schema: rime_ice\n  last_build_time: {int(time())}\n")
-        (rime/"installation.yaml").write_text('distribution_code_name: "fcitx-rime"\ndistribution_version: 5.1.17\nrime_version: 1.18.0\ninstallation_id: trial\n')
+        version = sp.check_output(["pkg-config", "--modversion", "rime"], text=True).strip()
+        (rime/"installation.yaml").write_text(f'distribution_code_name: "fcitx-rime"\ndistribution_version: 5.1.17\nrime_version: {version}\ninstallation_id: trial\n')
         from frontend.package import bundle as stage_bundle
         bundle = root/".local/share/ai-ime"
         stage_bundle(bundle)

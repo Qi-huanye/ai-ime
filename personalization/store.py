@@ -7,12 +7,14 @@ import sqlite3
 import time
 
 from personalization.edits import pattern
+from personalization import style
 from personalization.vocabulary import DOMAINS, SCOPES, domain
 
 VERSION = 1
 WORD = re.compile("[一-鿿]{1,12}")
 KEY = re.compile("[a-z]{1,64}")
 EXTRA_TABLES = {
+    "contexts": style.SCHEMA,
     "terms": """word TEXT, reading TEXT, scene TEXT, full TEXT, initials TEXT,
                 strength REAL, changed INTEGER, PRIMARY KEY(word,reading,scene)""",
     "repair_scene": """typed TEXT, code TEXT, word TEXT, scene TEXT,
@@ -107,6 +109,13 @@ class Personal:
                     conn.execute("CREATE INDEX IF NOT EXISTS term_key ON terms(substr(initials,1,2))")
                     conn.execute("CREATE INDEX IF NOT EXISTS term_full ON terms(full)")
                     conn.execute("CREATE INDEX IF NOT EXISTS term_short ON terms(initials)")
+            if not conn.execute("SELECT 1 FROM sqlite_master WHERE name='style_key'").fetchone():
+                with conn:
+                    conn.execute("BEGIN IMMEDIATE")
+                    conn.execute("CREATE TABLE IF NOT EXISTS style_key (id INTEGER PRIMARY KEY, salt BLOB)")
+                    conn.execute("INSERT OR IGNORE INTO style_key VALUES (1,randomblob(32))")
+                    for suffix in ("", "_previous", "_backup"):
+                        conn.execute(f"CREATE TABLE IF NOT EXISTS contexts{suffix} ({style.SCHEMA})")
             with conn:
                 yield conn
         finally:
@@ -122,7 +131,7 @@ class Personal:
         db.execute("INSERT OR IGNORE INTO snapshots VALUES (?)", (table,))
 
     def learn(self, key, word, rival, scene, now=None, *, reselected=False, reading=(),
-              phrase_only=False, dismiss=False, joined=(), only_joined=False):
+              phrase_only=False, dismiss=False, joined=(), only_joined=False, prefix="", same_reading=False):
         """One online pairwise logistic step, with a bounded, decaying frequency feature."""
         if not (KEY.fullmatch(key) and scene in SCOPES and WORD.fullmatch(word)):
             return False
@@ -158,6 +167,8 @@ class Personal:
                                "WHERE word=? AND scene=?", (now, rival, scene))
             if phrase_only:
                 return True
+            if same_reading and reading and prefix:
+                style.remember(db, key, scene, prefix, "".join(reading), word, rival, reselected, now)
             existing = {w: (decayed(n, now-t), decayed(v, now-t))
                         for w, n, v, t in db.execute(
                             "SELECT word, confirmations, weight, changed FROM prefs WHERE code=? AND scene=?",
@@ -353,7 +364,7 @@ class Personal:
         exact = {(code, word): decayed(n - 1.5*m, now-t) for code, word, n, m, t in rows}
         return exact, self._patterns
 
-    def hints(self, key, scene, repair=False, now=None, *, include_terms=False, contextual=False):
+    def hints(self, key, scene, repair=False, now=None, *, include_terms=False, contextual=False, prefix=""):
         if not self.path.is_file():
             return ({}, {}, {}, {}) if include_terms else ({}, {}, {})
         now = now or time.time()
@@ -365,6 +376,8 @@ class Personal:
                 # A single selection of 在/再 is too little evidence to
                 # change the space key everywhere in the same broad topic.
                 bias = {w: (n*.45 if len(w) == 1 and abs(n)<.22 else n) for w,n in bias.items()}
+            if prefix:
+                style.adjust(db, key, scene, prefix, bias, now)
             exact, patterns = self._repair_bias(db, key, now) if repair else ({}, {})
             if contextual and exact:
                 # A keyboard slip is portable. Its preferred homophone is not.
@@ -427,7 +440,10 @@ class Personal:
                         if action == "reset":
                             db.execute(f"DELETE FROM {name}{suffix}")
                         else:
-                            db.execute(f"DELETE FROM {name}{suffix} WHERE word=?", (word,))
+                            if name == "contexts":
+                                db.execute(f"DELETE FROM contexts{suffix} WHERE word=? OR rival=?", (word,word))
+                            else:
+                                db.execute(f"DELETE FROM {name}{suffix} WHERE word=?", (word,))
             elif action != "stats":
                 raise ValueError("无此操作")
             return db.execute("SELECT count(*) FROM prefs WHERE confirmations>0").fetchone()[0]

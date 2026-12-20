@@ -28,6 +28,11 @@ def mixed_model(root):
 
 
 def ranking_model(root):
+    from personalization.adaptive import selected
+    return selected(root, fallback_model(root))
+
+
+def fallback_model(root):
     if (root/"personal"/"use-mixed").is_file():
         local = mixed_model(root)
         if local:
